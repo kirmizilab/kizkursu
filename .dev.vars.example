@@ -1,0 +1,2 @@
+JWT_SECRET=change-this-long-random-secret
+BOOTSTRAP_SECRET=one-time-admin-secret

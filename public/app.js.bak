@@ -1,0 +1,255 @@
+﻿const $ = (s) => document.querySelector(s),
+  $$ = (s) => document.querySelectorAll(s);
+let token = localStorage.getItem("token");
+const labels = {
+  active: "Aktif",
+  passive: "Pasif",
+  graduated: "Mezun",
+  left: "Ayrıldı",
+};
+async function api(path, opt = {}) {
+  opt.headers = {
+    ...(opt.headers || {}),
+    "content-type": "application/json",
+    ...(token ? { authorization: "Bearer " + token } : {}),
+  };
+  const r = await fetch(path, opt),
+    j = await r.json();
+  if (!r.ok) throw Error(j.error || "İşlem başarısız");
+  return j;
+}
+function toast(x) {
+  const t = $("#toast");
+  t.textContent = x;
+  t.hidden = false;
+  setTimeout(() => (t.hidden = true), 2500);
+}
+async function init() {
+  if (!token) return;
+  try {
+    const me = await api("/api/me");
+    $("#loginView").hidden = true;
+    $("#shell").hidden = false;
+    $("#userName").textContent = me.name;
+    await stats();
+  } catch {
+    localStorage.removeItem("token");
+    token = null;
+  }
+}
+async function stats() {
+  const d = await api("/api/dashboard");
+  $("#totalStat").textContent = d.total;
+  $("#activeStat").textContent = d.active;
+  $("#passiveStat").textContent = d.passive;
+}
+function showView(name) {
+  $$(".view").forEach((x) => (x.hidden = true));
+  $("#" + name + "View").hidden = false;
+  $$(".nav").forEach((x) =>
+    x.classList.toggle("active", x.dataset.view === name)
+  );
+  $("#pageTitle").textContent =
+    name === "students" ? "Öğrenciler" : "Ana Sayfa";
+  document.querySelector("aside").classList.remove("open");
+  if (name === "students") loadStudents();
+  else stats();
+}
+async function loadStudents() {
+  const q = encodeURIComponent($("#search").value),
+    status = $("#statusFilter").value;
+  try {
+    const rows = await api(`/api/students?q=${q}&status=${status}`);
+    $("#empty").hidden = rows.length > 0;
+    $("#studentRows").innerHTML = rows
+      .map(
+        (x) =>
+          `<tr><td class="person"><b>${esc(x.full_name)}</b><small>${esc(
+            x.email
+          )}</small></td><td>${esc(x.student_no)}</td><td>${esc(
+            x.phone || "-"
+          )}</td><td>${esc(x.guardian_name || "-")}<small>${esc(
+            x.guardian_phone || ""
+          )}</small></td><td><span class="badge ${x.status}">${
+            labels[x.status] || x.status
+          }</span></td><div class="row-actions"><button class="profile-open" data-id="${
+            x.id
+          }">Profili Aç</button><button class="edit" data-id="${
+            x.id
+          }">Düzenle</button></div></tr>`
+      )
+      .join("");
+    $$(".profile-open").forEach(
+      (b) => (b.onclick = () => openProfile(b.dataset.id))
+    );
+    $$(".profile-open").forEach((b) => {
+      b.onclick = () => openProfile(b.dataset.id);
+    });
+    $$(".edit").forEach((b) => (b.onclick = () => editStudent(b.dataset.id)));
+  } catch (e) {
+    toast(e.message);
+  }
+}
+function esc(x) {
+  return String(x ?? "").replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])
+  );
+}
+function openNew() {
+  const f = $("#studentForm");
+  f.reset();
+  f.id.value = "";
+  f.status.value = "active";
+  f.password.required = true;
+  $("#dialogTitle").textContent = "Yeni öğrenci";
+  $("#formError").textContent = "";
+  $("#studentDialog").showModal();
+}
+async function editStudent(id) {
+  try {
+    const x = await api("/api/students/" + id),
+      f = $("#studentForm");
+    f.reset();
+    for (const k of [
+      "id",
+      "fullName",
+      "studentNo",
+      "email",
+      "birthDate",
+      "phone",
+      "guardianName",
+      "guardianPhone",
+      "address",
+      "notes",
+      "status",
+    ]) {
+      const map = {
+        fullName: "full_name",
+        studentNo: "student_no",
+        birthDate: "birth_date",
+        guardianName: "guardian_name",
+        guardianPhone: "guardian_phone",
+      };
+      f[k].value = x[map[k] || k] || "";
+    }
+    f.password.required = false;
+    $("#dialogTitle").textContent = "Öğrenciyi düzenle";
+    $("#formError").textContent = "";
+    $("#studentDialog").showModal();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+$("#loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api("/api/login", {
+      method: "POST",
+      body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
+    });
+    token = r.token;
+    localStorage.setItem("token", token);
+    location.reload();
+  } catch (x) {
+    $("#loginError").textContent = x.message;
+  }
+};
+$$(".nav[data-view]").forEach(
+  (b) => (b.onclick = () => showView(b.dataset.view))
+);
+$("#logout").onclick = () => {
+  localStorage.clear();
+  location.reload();
+};
+$("#menu").onclick = () =>
+  document.querySelector("aside").classList.toggle("open");
+$("#newStudent").onclick = openNew;
+$("#closeDialog").onclick = $("#cancelDialog").onclick = () =>
+  $("#studentDialog").close();
+let timer;
+$("#search").oninput = () => {
+  clearTimeout(timer);
+  timer = setTimeout(loadStudents, 300);
+};
+$("#statusFilter").onchange = loadStudents;
+$("#studentForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target,
+    b = Object.fromEntries(new FormData(f));
+  $("#formError").textContent = "";
+  try {
+    const edit = !!b.id;
+    if (!b.password) delete b.password;
+    await api("/api/students" + (edit ? "/" + b.id : ""), {
+      method: edit ? "PUT" : "POST",
+      body: JSON.stringify(b),
+    });
+    $("#studentDialog").close();
+    toast(edit ? "Öğrenci güncellendi." : "Öğrenci oluşturuldu.");
+    await Promise.all([loadStudents(), stats()]);
+  } catch (x) {
+    $("#formError").textContent = x.message;
+  }
+};
+init();
+let currentProfileId = null;
+function fmtDate(value) {
+  if (!value) return "-";
+  const d = new Date(value.length === 10 ? value + "T00:00:00" : value);
+  return Number.isNaN(d.getTime())
+    ? value
+    : new Intl.DateTimeFormat("tr-TR").format(d);
+}
+function initials(name) {
+  return (
+    String(name || "Ã–")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((x) => x[0])
+      .join("")
+      .toLocaleUpperCase("tr-TR") || "Ã–"
+  );
+}
+async function openProfile(id) {
+  try {
+    const x = await api("/api/students/" + id);
+    currentProfileId = id;
+    $("#profileAvatar").textContent = initials(x.full_name);
+    $("#profileName").textContent = x.full_name || "-";
+    $("#profileNo").textContent = x.student_no || "-";
+    $("#profileEmail").textContent = x.email || "-";
+    const badge = $("#profileStatus");
+    badge.textContent = labels[x.status] || x.status;
+    badge.className = "badge " + x.status;
+    $("#profileBirth").textContent = fmtDate(x.birth_date);
+    $("#profilePhone").textContent = x.phone || "-";
+    $("#profileCreated").textContent = fmtDate(x.created_at);
+    $("#profileStatusText").textContent = labels[x.status] || x.status;
+    $("#profileGuardian").textContent = x.guardian_name || "-";
+    $("#profileGuardianPhone").textContent = x.guardian_phone || "-";
+    $("#profileAddress").textContent = x.address || "-";
+    $("#profileNotes").textContent = x.notes || "KayÄ±tlÄ± not bulunmuyor.";
+    showProfileTab("summary");
+    $("#profileDialog").showModal();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+function showProfileTab(name) {
+  $$(".profile-pane").forEach((x) => (x.hidden = x.id !== "profile-" + name));
+  $$(".profile-tab").forEach((x) =>
+    x.classList.toggle("active", x.dataset.tab === name)
+  );
+}
+$$(".profile-tab").forEach((b) =>
+  b.addEventListener("click", () => showProfileTab(b.dataset.tab))
+);
+$("#closeProfile").onclick = $("#closeProfileBottom").onclick = () =>
+  $("#profileDialog").close();
+$("#editFromProfile").onclick = () => {
+  const id = currentProfileId;
+  $("#profileDialog").close();
+  if (id) editStudent(id);
+};

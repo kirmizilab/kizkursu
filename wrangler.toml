@@ -1,0 +1,16 @@
+name = "cav-kurs-sistemi"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cav_kurs_db"
+database_id = "2f9d70e3-47da-4072-9bcd-1bb7e289f0ea"
+migrations_dir = "migrations"
+
+[vars]
+APP_NAME = "Cengiz Aytmatov Vakfı Kurs Sistemi"

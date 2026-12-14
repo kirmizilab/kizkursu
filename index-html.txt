@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/styles.css?v=3">
+  <title>CAV Kurs Sistemi</title>
+</head>
+<body>
+
+<div id="toast" class="toast" hidden></div>
+
+<section id="loginView" class="login-wrap">
+  <form id="loginForm" class="card login-card">
+    <div class="brand">CAV</div>
+    <h1>Kurs Bilgi Sistemi</h1>
+    <p>Yönetim paneline giriş yapın.</p>
+    <label>E-posta<input name="email" type="email" required autocomplete="username"></label>
+    <label>Parola<input name="password" type="password" required autocomplete="current-password"></label>
+    <button>Giriş yap</button>
+    <div id="loginError" class="error"></div>
+  </form>
+</section>
+
+<div id="shell" class="shell" hidden>
+  <aside>
+    <div class="side-brand"><b>CAV</b><span>Kurs Bilgi Sistemi</span></div>
+    <nav>
+      <button class="nav active" data-view="dashboard">⌂ Ana Sayfa</button>
+      <button class="nav" data-view="students">♙ Öğrenciler</button>
+      <button class="nav" disabled>Öğretmenler</button>
+      <button class="nav" disabled>Sınıflar</button>
+      <button class="nav" disabled>Yoklama</button>
+      <button class="nav" disabled>Hafızlık Takibi</button>
+    </nav>
+    <button id="logout" class="logout">Çıkış yap</button>
+  </aside>
+
+  <main>
+    <header>
+      <div>
+        <button id="menu" class="menu">☰</button>
+        <h1 id="pageTitle">Ana Sayfa</h1>
+      </div>
+      <span id="userName"></span>
+    </header>
+
+    <section id="dashboardView" class="view">
+      <div class="welcome card">
+        <h2>Yönetim paneline hoş geldiniz</h2>
+        <p>Öğrenci kayıtlarını yönetin ve sistem durumunu takip edin.</p>
+      </div>
+      <div class="stats">
+        <article><span>Toplam öğrenci</span><b id="totalStat">0</b></article>
+        <article><span>Aktif öğrenci</span><b id="activeStat">0</b></article>
+        <article><span>Pasif öğrenci</span><b id="passiveStat">0</b></article>
+      </div>
+    </section>
+
+    <section id="studentsView" class="view" hidden>
+      <div class="toolbar">
+        <div>
+          <h2>Öğrenci Yönetimi</h2>
+          <p>Öğrenci ekleyin, arayın ve bilgilerini güncelleyin.</p>
+        </div>
+        <button id="newStudent" class="primary">+ Yeni öğrenci</button>
+      </div>
+
+      <div class="card filters">
+        <input id="search" placeholder="Ad, öğrenci no, e-posta veya veli ara">
+        <select id="statusFilter">
+          <option value="all">Tüm durumlar</option>
+          <option value="active">Aktif</option>
+          <option value="passive">Pasif</option>
+          <option value="graduated">Mezun</option>
+          <option value="left">Ayrıldı</option>
+        </select>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Öğrenci</th>
+                <th>Numara</th>
+                <th>İletişim</th>
+                <th>Veli</th>
+                <th>Durum</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="studentRows"></tbody>
+          </table>
+        </div>
+        <div id="empty" class="empty" hidden>Kayıt bulunamadı.</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="studentDialog">
+  <form id="studentForm">
+    <div class="dialog-head">
+      <div>
+        <h2 id="dialogTitle">Yeni öğrenci</h2>
+        <p>Zorunlu alanları eksiksiz doldurun.</p>
+      </div>
+      <button type="button" id="closeDialog" class="icon">×</button>
+    </div>
+
+    <input type="hidden" name="id">
+
+    <div class="form-grid">
+      <label>Ad soyad *<input name="fullName" required></label>
+      <label>Öğrenci no *<input name="studentNo" required></label>
+      <label>E-posta *<input name="email" type="email" required></label>
+      <label>Geçici parola
+        <input name="password" type="password" minlength="8">
+        <small>Düzenlemede boş bırakılırsa değişmez.</small>
+      </label>
+      <label>Doğum tarihi<input name="birthDate" type="date"></label>
+      <label>Telefon<input name="phone"></label>
+      <label>Veli ad soyad<input name="guardianName"></label>
+      <label>Veli telefon<input name="guardianPhone"></label>
+      <label>Durum
+        <select name="status">
+          <option value="active">Aktif</option>
+          <option value="passive">Pasif</option>
+          <option value="graduated">Mezun</option>
+          <option value="left">Ayrıldı</option>
+        </select>
+      </label>
+      <label class="wide">Adres<textarea name="address" rows="2"></textarea></label>
+      <label class="wide">Notlar<textarea name="notes" rows="3"></textarea></label>
+    </div>
+
+    <div id="formError" class="error"></div>
+
+    <div class="dialog-actions">
+      <button type="button" id="cancelDialog" class="secondary">Vazgeç</button>
+      <button class="primary">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="profileDialog" class="profile-dialog">
+  <div class="profile-shell">
+    <div class="profile-head">
+      <div class="profile-identity">
+        <div id="profileAvatar" class="profile-avatar">Ö</div>
+        <div>
+          <div class="profile-title-row">
+            <h2 id="profileName">Öğrenci profili</h2>
+            <span id="profileStatus" class="badge active">Aktif</span>
+          </div>
+          <p><span id="profileNo">-</span> · <span id="profileEmail">-</span></p>
+        </div>
+      </div>
+      <button type="button" id="closeProfile" class="icon" aria-label="Profili kapat">×</button>
+    </div>
+
+    <div class="profile-tabs" role="tablist">
+      <button type="button" class="profile-tab active" data-tab="summary">Genel Bilgiler</button>
+      <button type="button" class="profile-tab" data-tab="attendance">Devam / Yoklama</button>
+      <button type="button" class="profile-tab" data-tab="memorization">Hafızlık</button>
+      <button type="button" class="profile-tab" data-tab="access">Giriş / Çıkış</button>
+    </div>
+
+    <section id="profile-summary" class="profile-pane">
+      <div class="profile-grid">
+        <article class="profile-card">
+          <h3>Öğrenci Bilgileri</h3>
+          <dl>
+            <dt>Doğum tarihi</dt><dd id="profileBirth">-</dd>
+            <dt>Telefon</dt><dd id="profilePhone">-</dd>
+            <dt>Kayıt tarihi</dt><dd id="profileCreated">-</dd>
+            <dt>Durum</dt><dd id="profileStatusText">-</dd>
+          </dl>
+        </article>
+
+        <article class="profile-card">
+          <h3>Veli Bilgileri</h3>
+          <dl>
+            <dt>Ad soyad</dt><dd id="profileGuardian">-</dd>
+            <dt>Telefon</dt><dd id="profileGuardianPhone">-</dd>
+            <dt>Adres</dt><dd id="profileAddress">-</dd>
+          </dl>
+        </article>
+
+        <article class="profile-card wide-card">
+          <h3>Notlar</h3>
+          <p id="profileNotes" class="profile-notes">Kayıtlı not bulunmuyor.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="profile-attendance" class="profile-pane" hidden>
+      <div class="empty-module">
+        <b>Devam ve yoklama modülü hazırlanıyor</b>
+        <p>Sınıf ve ders modülü tamamlandığında öğrencinin yoklama geçmişi burada gösterilecek.</p>
+      </div>
+    </section>
+
+    <section id="profile-memorization" class="profile-pane" hidden>
+      <div class="empty-module">
+        <b>Hafızlık takip modülü hazırlanıyor</b>
+        <p>Sure, cüz, sayfa, puan ve öğretmen notları burada gösterilecek.</p>
+      </div>
+    </section>
+
+    <section id="profile-access" class="profile-pane" hidden>
+      <div class="empty-module">
+        <b>QR giriş / çıkış modülü hazırlanıyor</b>
+        <p>Öğrencinin son giriş, çıkış ve çevrimdışı senkron kayıtları burada gösterilecek.</p>
+      </div>
+    </section>
+
+    <div class="profile-actions">
+      <button type="button" id="editFromProfile" class="secondary">Bilgileri düzenle</button>
+      <button type="button" id="closeProfileBottom" class="primary">Kapat</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="/app.js?v=3"></script>
+</body>
+</html>
